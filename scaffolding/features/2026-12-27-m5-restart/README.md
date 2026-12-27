@@ -1,6 +1,6 @@
 # Feature: ripartenza dopo riavvio e aggiornamento (M5, passo 1)
 
-- **Stato:** codice pronto, **mai provato su un telefono**
+- **Stato:** codice pronto; aggiornamento e arresto forzato provati su un telefono, **riavvio da provare**
 - **Data apertura:** 2026-12-27
 - **Repo / moduli coinvolti:** nido-android (`foreground-service`, `notification-delivery`, `app`)
 - **RFC e requisiti:** RFC-005 §5, §8.2, §12; AND-015, AND-016, AND-021
@@ -38,6 +38,30 @@ Regole di piattaforma verificate sulla documentazione ufficiale il 2026-12-27: e
 - **Bluetooth acceso tardi.** Se al boot la radio non è ancora accesa entro pochi secondi, l'avviso dice «non ripreso» anche se il monitoraggio riparte poco dopo. Da misurare.
 - **Dopo un aggiornamento** la prova dell'avviso va rifatta (§9.5): l'avviso dice sempre «con limitazioni».
 - **Valori.** Attese di 1 e 4 s e limite di 8 s sono di simulazione.
+
+## Misure sul telefono
+
+Pixel 9a, Android 17, 2026-12-27, build `af0828f`, dispositivo simulato, telefono in carica, `adb` via Wi-Fi. Una sola prova per riga: non sono statistiche.
+
+| Prova | Risultato |
+|---|---|
+| Aggiornamento, nulla di abilitato | Nessun servizio, nessun avviso |
+| Aggiornamento, dispositivo abilitato | Servizio e avviso circa 0,8 s dopo l'avvio del processo |
+| Come sopra, senza esenzione dalla batteria | Servizio ammesso con motivo `PACKAGE_REPLACED` |
+| Aggiornamento con Bluetooth spento | «Non è ripreso»; dopo la riaccensione il servizio riprende, l'avviso resta |
+| Arresto forzato e riapertura | `BOOT_COMPLETED` arriva senza riavvio; l'avviso dice «era stata arrestata» |
+| Perdita del collegamento, schermo acceso | Allarme dopo circa 3,1 s (soglia di simulazione 3 s): suono, vibrazione, notifica |
+| Perdita del collegamento, schermo spento e Doze forzato | Come sopra; emergenza dopo 60 s; scadenze in ritardo di 7–19 ms, tutte dal timer |
+| Non disturbare «priorità» e «solo sveglie» | Suono e vibrazione continuano |
+| Non disturbare «silenzio totale» | Suono e vibrazione soppressi dal sistema |
+
+Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non sono stati messi alla prova. Suono e vibrazione sono letti da `dumpsys`: nessuno ha confermato di averli percepiti.
+
+### Difetti trovati
+
+- **La notifica critica attenua l'allarme.** Il canale `nido.critical` ha il suono predefinito: per circa 2,4 s prende l'audio focus e Android abbassa il suono dell'allarme, all'inizio e a ogni ripetizione.
+- **Silenzio totale non rilevato.** Suono e vibrazione sono soppressi, ma Nido non lo segnala.
+- **Simulatore dopo una ripartenza.** Il contatore del dispositivo finto riparte da zero nella stessa epoca: il Core scarta le letture (`OBSOLETE_SEQUENCE`) finché non supera il valore salvato. Intanto l'app dice «Attivo, con limitazioni». Da chiarire che cosa succede con un sensore vero che azzera il contatore senza dichiararlo.
 
 ## Misure da fare
 
