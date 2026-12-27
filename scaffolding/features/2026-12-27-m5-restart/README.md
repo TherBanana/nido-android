@@ -1,6 +1,6 @@
 # Feature: ripartenza dopo riavvio e aggiornamento (M5, passo 1)
 
-- **Stato:** codice pronto; aggiornamento, arresto forzato e riavvio provati su un telefono, una volta ciascuno
+- **Stato:** codice pronto; aggiornamento, arresto forzato e riavvio provati su un solo telefono, una volta per ogni condizione in tabella
 - **Data apertura:** 2026-12-27
 - **Repo / moduli coinvolti:** nido-android (`foreground-service`, `notification-delivery`, `app`)
 - **RFC e requisiti:** RFC-005 §5, §8.2, §12; AND-015, AND-016, AND-021
@@ -62,7 +62,7 @@ Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: 
 | Non disturbare «priorità» e «solo sveglie» | Suono e vibrazione continuano |
 | Non disturbare «silenzio totale» | Suono e vibrazione soppressi dal sistema |
 
-Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non sono stati messi alla prova. Tranne che nella prova ascoltata, suono e vibrazione sono letti da `dumpsys`. Nella prova ascoltata il servizio era partito al riavvio, ma Nido era aperta. Nel riavvio con il dispositivo lontano Nido non è stata aperta prima dell'allarme. Lì il processo era stato interrotto subito prima di riavviare, per non aprire un allarme critico in anticipo; durante lo spegnimento è ripartito e ha registrato solo `RADIO_OFF` con un avviso. L'audit mostra che l'incidente critico è nato dopo il riavvio.
+Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non sono stati messi alla prova. Tranne che nella prova ascoltata, suono e vibrazione sono letti da `dumpsys`. Nella prova ascoltata il servizio era partito al riavvio, ma Nido era aperta. Nel riavvio con il dispositivo lontano Nido non è stata aperta prima dell'allarme. In quella prova il processo è stato interrotto 0,6 s dopo aver scelto «Lontano», per non aprire l'allarme critico prima del riavvio, e poi il telefono è stato riavviato; durante lo spegnimento Nido è ripartita per poco e ha registrato solo `RADIO_OFF` con un avviso. Secondo il codice, il `RADIO_OFF` salvato fa ripartire la grazia dalla prima lettura che mostra il Bluetooth acceso; senza, la grazia parte dal ripristino. Questo secondo caso non è stato provato sul telefono. L'audit mostra che l'incidente critico è nato dopo il riavvio.
 
 ### Difetti trovati
 
@@ -73,4 +73,4 @@ Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non
 
 ## Misure da fare
 
-Ripetere il riavvio per avere una distribuzione dei tempi; allarmi di sistema con il telefono non in carica.
+Riavvio con la seduta occupata e il dispositivo vicino con il simulatore corretto (`1236640`): le letture devono essere accettate. Riavvio con il dispositivo lontano senza `RADIO_OFF` salvato. Ripetere il riavvio per avere una distribuzione dei tempi; allarmi di sistema con il telefono non in carica.
