@@ -4,7 +4,7 @@
 - **Data apertura:** 2026-12-27
 - **Repo / moduli coinvolti:** nido-android (`foreground-service`, `notification-delivery`, `app`)
 - **RFC e requisiti:** RFC-005 §5, §8.2, §12; AND-015, AND-016, AND-021
-- **Test di accettazione:** AND-T10 e AND-T11 provati su un solo telefono, con il dispositivo simulato: non bastano a dichiararli coperti
+- **Test di accettazione:** AND-T10 e AND-T11 provati solo in parte, su un telefono e con il dispositivo simulato: i riavvii sono avvenuti senza sessione aperta, quindi il ripristino con la seduta occupata non è provato sul telefono
 
 ## Obiettivo
 
@@ -35,7 +35,7 @@ Regole di piattaforma verificate sulla documentazione ufficiale il 2026-12-27: e
 
 - **Dispositivo simulato.** Dopo la ripartenza il sensore finto è di nuovo da muovere: la prova sul telefono verifica servizio, prontezza e avviso, non la rilettura di un sensore vero.
 - **Audio.** Un servizio avviato al boot non ha la capability «mentre è in uso»: gli effetti sull'allarme si misurano con AND-T26 (§9.3).
-- **Attesa dopo lo sblocco.** Android consegna `BOOT_COMPLETED` alle app un po' alla volta: per circa 40 s dopo lo sblocco Nido non osserva e non mostra nulla. Prima dello sblocco nemmeno. Da decidere se dirlo all'utente nell'app; il tempo dipende dal telefono e dalle app installate.
+- **Attesa dopo lo sblocco.** Android consegna `BOOT_COMPLETED` alle app un po' alla volta (nel log altre app lo ricevono nei secondi prima di Nido): nelle due prove, per circa 40 s dopo lo sblocco Nido non osserva e non mostra nulla. Prima dello sblocco nemmeno. Da decidere se dirlo all'utente nell'app; il tempo dipende dal telefono e dalle app installate.
 - **Bluetooth acceso tardi.** Se al boot la radio non è ancora accesa entro pochi secondi, l'avviso dice «non ripreso» anche se il monitoraggio riparte poco dopo. Da misurare.
 - **Dopo un aggiornamento** la prova dell'avviso va rifatta (§9.5): l'avviso dice sempre «con limitazioni».
 - **Valori.** Attese di 1 e 4 s e limite di 8 s sono di simulazione.
@@ -55,7 +55,7 @@ Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvio e allarme ascoltato: 
 | Arresto forzato e riapertura | `BOOT_COMPLETED` arriva senza riavvio; l'avviso dice «era stata arrestata» |
 | Perdita del collegamento, schermo acceso | Allarme dopo circa 3,1 s (soglia di simulazione 3 s): suono, vibrazione, notifica |
 | Perdita del collegamento, schermo spento e Doze forzato | Come sopra; emergenza dopo 60 s; scadenze in ritardo di 7–19 ms, tutte dal timer |
-| Allarme ascoltato da una persona, volume 4 su 7, schermo acceso | Suono e vibrazione percepiti, suono costante; la vibrazione è sembrata aumentare dopo circa 10 s |
+| Allarme ascoltato da una persona, volume 4 su 7, schermo acceso | Suono e vibrazione percepiti, suono costante (nessuna attenuazione in `dumpsys` mentre suonava la notifica); la vibrazione è sembrata aumentare dopo circa 10 s |
 | Non disturbare «priorità» e «solo sveglie» | Suono e vibrazione continuano |
 | Non disturbare «silenzio totale» | Suono e vibrazione soppressi dal sistema |
 
@@ -70,4 +70,4 @@ Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non
 
 ## Misure da fare
 
-Ripetere il riavvio per avere una distribuzione dei tempi; allarme dopo un riavvio senza aprire Nido; `adaptiveScale` dall'inizio dell'allarme; allarmi di sistema con il telefono non in carica.
+Riavvio con la seduta occupata (AND-T10); ripetere il riavvio per avere una distribuzione dei tempi; allarme dopo un riavvio senza aprire Nido; `adaptiveScale` dall'inizio dell'allarme; allarmi di sistema con il telefono non in carica.
