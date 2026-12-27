@@ -31,6 +31,9 @@ import org.opennest.nido.runtime.coordinator.ProtectionReadiness
 import org.opennest.nido.runtime.coordinator.RecoveryReason
 import org.opennest.nido.runtime.coordinator.RuntimeBlocker
 import org.opennest.nido.runtime.coordinator.RuntimeHealthSnapshot
+import org.opennest.nido.runtime.recovery.ConfigResult
+import org.opennest.nido.runtime.recovery.RoomConfigStore
+import org.opennest.nido.runtime.recovery.RuntimeConfigStore
 import org.opennest.nido.runtime.service.MonitoringService
 import org.opennest.nido.runtime.service.WakeAlarm
 import org.robolectric.Robolectric
@@ -224,18 +227,30 @@ class NidoAppTest {
         .getNotification("restart", 3)?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
 
     /** Un processo nuovo che riceve [reason]; [denied] è la risposta del sistema al servizio, `null` se non deve partire. */
-    private fun restart(reason: RecoveryReason, denied: Boolean?): NidoRuntime {
+    private fun restart(reason: RecoveryReason, denied: Boolean?, config: RuntimeConfigStore = RoomConfigStore(app)): NidoRuntime {
         shadowOf(app as Application).clearStartedServices()
         app.getSystemService(NotificationManager::class.java).cancelAll()
-        val restarted = NidoRuntime(app)
+        val restarted = NidoRuntime(app, config)
         val done = CompletableDeferred<Unit>()
         restarted.onRestart(reason) { done.complete(Unit) }
         if (denied != null) {
             waitUntil { nextService() == MonitoringService::class.java.name }
             restarted.onServiceStart(denied, if (denied) "test" else null)
         }
-        waitFor { done.await() }
+        waitFor { withTimeout(7_000) { done.await() } } // prima del limite di 8 s: la ripresa è finita davvero
         return restarted
+    }
+
+    /** La prima lettura fallisce, la seconda riesce. */
+    private fun failingOnce() = object : RuntimeConfigStore by RoomConfigStore(app) {
+        private val store = RoomConfigStore(app)
+        private var failed = false
+
+        override suspend fun load(): ConfigResult {
+            if (failed) return store.load()
+            failed = true
+            throw java.io.IOException("test")
+        }
     }
 
     /** AND-T10 e AND-016, per la parte senza telefono: il servizio riparte da solo e l'avviso dice la causa registrata. */
@@ -245,6 +260,8 @@ class NidoAppTest {
         boot(1)
         waitFor { restart(RecoveryReason.BOOT_COMPLETED, denied = null).health.first { it.lastRecoveryAt != null } }
         assertEquals("senza dispositivi non c'è nulla da riprendere", null to null, nextService() to restartNotice())
+        restart(RecoveryReason.BOOT_COMPLETED, denied = null, failingOnce())
+        assertEquals("riletta: nulla da riprendere", null to null, nextService() to restartNotice())
 
         monitoredDevice()
         boot(2)
@@ -257,6 +274,18 @@ class NidoAppTest {
         restart(RecoveryReason.BOOT_COMPLETED, denied = false)
         waitUntil { restartNotice() != null }
         assertTrue(restartNotice(), restartNotice()!!.startsWith("Nido si era interrotta."))
+
+        restart(RecoveryReason.BOOT_COMPLETED, denied = false, failingOnce())
+        waitUntil { restartNotice() != null }
+        assertTrue(restartNotice(), "Durante" in restartNotice()!!)
+
+        // Servizio partito, ma prontezza `UNAVAILABLE`.
+        val bluetooth = shadowOf(app.getSystemService(BluetoothManager::class.java).adapter)
+        bluetooth.setState(BluetoothAdapter.STATE_OFF)
+        restart(RecoveryReason.PACKAGE_REPLACED, denied = false)
+        waitUntil { restartNotice() != null }
+        assertTrue(restartNotice(), "non era operativo" in restartNotice()!!)
+        bluetooth.setState(BluetoothAdapter.STATE_ON)
 
         boot(3)
         restart(RecoveryReason.BOOT_COMPLETED, denied = true)

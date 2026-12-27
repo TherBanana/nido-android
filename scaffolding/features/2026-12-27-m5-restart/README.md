@@ -18,7 +18,7 @@ Riavvio senza sblocco (Direct Boot), ripartenza da allarme dopo «Stop», avviso
 
 1. `RestartReceiver` riceve `BOOT_COMPLETED` e `MY_PACKAGE_REPLACED`.
 2. Il servizio parte appena la configurazione mostra un dispositivo abilitato, senza aspettare l'engine.
-3. Si riconcilia, si attende l'esito del servizio e la prontezza, poi si avvisa: «ripreso» solo con il servizio partito e prontezza almeno `DEGRADED`, altrimenti «non ripreso».
+3. Si riconcilia, si attende l'esito del servizio e la prontezza, poi si avvisa: «ripreso» solo con il servizio partito, «con limitazioni» se la prontezza è `DEGRADED`, altrimenti «non ripreso».
 
 ## Decisioni prese
 
@@ -36,7 +36,8 @@ Regole di piattaforma verificate sulla documentazione ufficiale il 2026-12-27: e
 - **Dispositivo simulato.** Dopo la ripartenza il sensore finto è di nuovo da muovere: la prova sul telefono verifica servizio, prontezza e avviso, non la rilettura di un sensore vero.
 - **Audio.** Un servizio avviato al boot non ha la capability «mentre è in uso»: gli effetti sull'allarme si misurano con AND-T26 (§9.3).
 - **Bluetooth acceso tardi.** Se al boot la radio non è ancora accesa entro pochi secondi, l'avviso dice «non ripreso» anche se il monitoraggio riparte poco dopo. Da misurare.
-- **Valori.** Attesa di 4 s e limite di 8 s sono di simulazione.
+- **Dopo un aggiornamento** la prova dell'avviso va rifatta (§9.5): l'avviso dice sempre «con limitazioni».
+- **Valori.** Attese di 1 e 4 s e limite di 8 s sono di simulazione.
 
 ## Misure da fare
 

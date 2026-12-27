@@ -45,10 +45,12 @@ import org.opennest.nido.runtime.coordinator.RuntimeBlocker
 import org.opennest.nido.runtime.coordinator.RuntimeHealthSnapshot
 import org.opennest.nido.runtime.delivery.PlatformAlarmDelivery
 import org.opennest.nido.runtime.delivery.RestartNotice
+import org.opennest.nido.runtime.delivery.Resumption
 import org.opennest.nido.runtime.recovery.AlertTestRecord
 import org.opennest.nido.runtime.recovery.ProcessHistory
 import org.opennest.nido.runtime.recovery.RoomConfigStore
 import org.opennest.nido.runtime.recovery.RoomStateStore
+import org.opennest.nido.runtime.recovery.RuntimeConfigStore
 import org.opennest.nido.runtime.service.AlertTestAlarm
 import org.opennest.nido.runtime.service.AndroidMonotonicClock
 import org.opennest.nido.runtime.service.AndroidWallClock
@@ -95,7 +97,10 @@ internal fun nothingToResume(health: RuntimeHealthSnapshot): Boolean = health.mo
  *
  * Un difetto non previsto termina il processo: la ripartenza ripristina lo stato salvato, un engine fermo no.
  */
-internal class NidoRuntime(private val context: Context) : MonitoringHost {
+internal class NidoRuntime(
+    private val context: Context,
+    private val config: RuntimeConfigStore = RoomConfigStore(context),
+) : MonitoringHost {
     private val scope = CoroutineScope(Job() + Dispatchers.Default)
     private val transport = SimulatedTransport()
     private val serviceDenied = AtomicBoolean(false)
@@ -174,7 +179,7 @@ internal class NidoRuntime(private val context: Context) : MonitoringHost {
             diagnostics = { log(it) },
         )
         val runtime = MonitoringCoordinator(
-            scope, host, RoomConfigStore(context), status, transport,
+            scope, host, config, status, transport,
             listOf(SimulatorAdapter(listOf(SimulationPolicy.pad), readIntervalMs = 5_000)),
             clock, context.applicationInfo.targetSdkVersion, diagnostics = { log(it) },
         )
@@ -253,20 +258,34 @@ internal class NidoRuntime(private val context: Context) : MonitoringHost {
     private suspend fun resume(reason: RecoveryReason) {
         // Il servizio parte appena si sa che serve: protegge il processo mentre l'engine si ripristina.
         health.first { it.monitoredDeviceIds.isNotEmpty() || it.lastRecoveryAt != null }
+        serviceStarted.value = null // non vale l'esito di un tentativo precedente
         MonitoringService.startIfNeeded(context, this)
         command { it.reconcile(reason) }.join()
+        awaitConfig()
         // Se la configurazione non si leggeva, [reconcile] ha riprovato.
         if (serviceStarted.value == null) MonitoringService.startIfNeeded(context, this)
         if (nothingToResume(health.value)) return
         val gap = previousGap.await() ?: return
-        val resumed = health.value.monitoredDeviceIds.isNotEmpty() &&
-            withTimeoutOrNull(RESUME_MS) {
-                serviceStarted.first { it != null } == true &&
-                    health.first { it.readiness >= ProtectionReadiness.DEGRADED }.monitoredDeviceIds.isNotEmpty()
-            } == true
+        val resumed = if (health.value.monitoredDeviceIds.isEmpty()) Resumption.NONE else withTimeoutOrNull(RESUME_MS) {
+            when {
+                serviceStarted.first { it != null } != true -> Resumption.NONE
+                health.first { it.readiness >= ProtectionReadiness.DEGRADED }.readiness == ProtectionReadiness.DEGRADED -> Resumption.LIMITED
+                else -> Resumption.FULL
+            }
+        } ?: Resumption.NONE
         log("Resumed($reason, ${gap.cause}, $resumed)")
         // La causa registrata, non l'evento: `BOOT_COMPLETED` arriva anche senza un riavvio.
         RestartNotice(context, org.opennest.nido.runtime.service.R.drawable.nido_ic_status).show(gap.cause, resumed)
+    }
+
+    /**
+     * [health] segue il coordinatore in ritardo: dopo `reconcile` può mostrare ancora la configurazione non letta. Il limite
+     * serve perché anche la nuova lettura può essere fallita.
+     */
+    private suspend fun awaitConfig() {
+        val _ = withTimeoutOrNull(CONFIG_MS) {
+            health.first { it.readiness != ProtectionReadiness.UNAVAILABLE || it.deviceReadiness.isNotEmpty() }
+        }
     }
 
     /** L'app è visibile: è il momento ammesso per riprovare ad avviare il servizio (RFC-005 §4.5). */
@@ -274,6 +293,7 @@ internal class NidoRuntime(private val context: Context) : MonitoringHost {
         serviceDenied.set(false)
         it.reconcile(RecoveryReason.USER_OPENED_APP)
         health.first { h -> h.lastRecoveryAt != null }
+        awaitConfig()
         MonitoringService.startIfNeeded(context, this)
     }
 
@@ -400,5 +420,6 @@ internal class NidoRuntime(private val context: Context) : MonitoringHost {
 
         /** Attesa di servizio e prontezza prima di dire se il monitoraggio è ripreso. */
         const val RESUME_MS = 4_000L
+        const val CONFIG_MS = 1_000L
     }
 }
