@@ -4,7 +4,7 @@
 - **Data apertura:** 2026-12-27
 - **Repo / moduli coinvolti:** nido-android (`foreground-service`, `notification-delivery`, `app`)
 - **RFC e requisiti:** RFC-005 §5, §8.2, §12; AND-015, AND-016, AND-021
-- **Test di accettazione:** AND-T10 provato una volta con la seduta occupata, AND-T11 in parte; un solo telefono e dispositivo simulato
+- **Test di accettazione:** AND-T10 provato una volta con la seduta occupata e il dispositivo che si ricollega, AND-T11 in parte; un solo telefono e dispositivo simulato
 
 ## Obiettivo
 
@@ -52,7 +52,7 @@ Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: 
 | Aggiornamento con Bluetooth spento | «Non è ripreso»; dopo la riaccensione il servizio riprende, l'avviso resta |
 | Riavvio e sblocco, senza aprire Nido | Processo avviato 39,6 s dopo lo sblocco, servizio dopo 41,0 s; avviso «ripreso, con limitazioni», causa «riavviato» |
 | Riavvio con la seduta occupata (AND-T10) | Servizio 40,6 s dopo lo sblocco, causa `DEVICE_REBOOT`. Sessione ancora aperta, `EMPTY_OBSERVED` non ripristinato, seduta «non disponibile». Il dispositivo finto si ricollega ma le sue letture sono scartate: `SENSOR_STATE_UNKNOWN` dopo 5 s e avviso, non allarme critico, come da RFC-003 §9 |
-| Subito dopo, collegamento perso | Allarme critico entro 1 s, senza una nuova attesa |
+| Circa un minuto dopo la ripresa, a grazia di ripristino scaduta e con Nido aperta: collegamento perso | Allarme critico entro 1 s, senza una nuova attesa |
 | Riavvio con Bluetooth spento | Processo avviato 37,6 s dopo lo sblocco, servizio dopo 38,8 s; avviso «non è ripreso» dopo circa 43 s |
 | Arresto forzato e riapertura | `BOOT_COMPLETED` arriva senza riavvio; l'avviso dice «era stata arrestata» |
 | Perdita del collegamento, schermo acceso | Allarme dopo circa 3,1 s (soglia di simulazione 3 s): suono, vibrazione, notifica |
