@@ -30,6 +30,7 @@ import org.opennest.core.engine.EnginePhase
 import org.opennest.core.engine.EngineSnapshot
 import org.opennest.core.safety.MonitoringSession
 import org.opennest.nido.runtime.coordinator.ProtectionReadiness
+import org.opennest.nido.runtime.coordinator.RecoveryReason
 import org.opennest.nido.runtime.coordinator.RuntimeHealthSnapshot
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -56,6 +57,13 @@ class HostApplication : Application(), MonitoringHostProvider, MonitoringHost {
 
     override fun onWakeAlarm(alarm: WakeAlarm, done: () -> Unit) {
         wakeAlarms += alarm
+        done()
+    }
+
+    val restarts = mutableListOf<RecoveryReason>()
+
+    override fun onRestart(reason: RecoveryReason, done: () -> Unit) {
+        restarts += reason
         done()
     }
 
@@ -126,6 +134,17 @@ class MonitoringServiceTest {
         app.health.value = health(ProtectionReadiness.SETUP_REQUIRED, monitored = false)
         assertNull(started())
         assertEquals(1, app.starts.size)
+    }
+
+    @Test
+    fun `reboot and update reach the host, other actions do not`() {
+        val actions = listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
+        for (action in actions) {
+            val found = app.packageManager.queryBroadcastReceivers(Intent(action).setPackage(app.packageName), 0)
+            assertEquals(action, RestartReceiver::class.java.name, found.single().activityInfo.name)
+        }
+        for (action in actions + Intent.ACTION_TIME_CHANGED) RestartReceiver().onReceive(app, Intent(action))
+        assertEquals(listOf(RecoveryReason.BOOT_COMPLETED, RecoveryReason.PACKAGE_REPLACED), app.restarts)
     }
 
     @Test

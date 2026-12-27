@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo ciò che serve in M1. CDM, riavvio, allarmi esatti e full-screen intent arrivano con le parti che li usano (RFC-005 §5). -->
+<!-- Solo ciò che serve all'app: il resto lo aggiungono i moduli. CDM e full-screen intent arrivano con le parti che li usano (RFC-005 §5). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature

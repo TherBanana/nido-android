@@ -25,6 +25,7 @@ import org.opennest.core.engine.EnginePhase
 import org.opennest.core.engine.EngineSnapshot
 import org.opennest.nido.runtime.coordinator.NotificationChannelIds
 import org.opennest.nido.runtime.coordinator.ProtectionReadiness
+import org.opennest.nido.runtime.coordinator.RecoveryReason
 import org.opennest.nido.runtime.coordinator.RuntimeHealthSnapshot
 
 /** Allarmi di sistema di Nido, tutti verso [DeadlineAlarmReceiver]. */
@@ -47,6 +48,9 @@ interface MonitoringHost {
      * di un broadcast in foreground. [alarm] è scattato e quindi non è più impostato; gli altri possono esserlo.
      */
     fun onWakeAlarm(alarm: WakeAlarm, done: () -> Unit)
+
+    /** Telefono riavviato o app aggiornata ([RestartReceiver]), sul thread principale. Stesse regole di [onWakeAlarm]. */
+    fun onRestart(reason: RecoveryReason, done: () -> Unit)
 }
 
 interface MonitoringHostProvider {
@@ -146,8 +150,8 @@ class MonitoringService : Service() {
             private set
 
         /**
-         * Avvia il servizio se c'è un dispositivo abilitato. In M1 si chiama solo con l'app visibile (RFC-005 §4.5). Un
-         * rifiuto si riporta a [host], non si propaga.
+         * Avvia il servizio se c'è un dispositivo abilitato. Si chiama con l'app visibile o da [RestartReceiver], che ha
+         * un'esenzione documentata (RFC-005 §5). Un rifiuto si riporta a [host], non si propaga.
          */
         fun startIfNeeded(context: Context, host: MonitoringHost) {
             if (host.health.value.monitoredDeviceIds.isNotEmpty()) start(context, host)

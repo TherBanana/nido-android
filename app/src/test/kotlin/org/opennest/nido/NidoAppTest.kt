@@ -2,6 +2,7 @@ package org.opennest.nido
 
 import android.Manifest
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -10,6 +11,7 @@ import android.content.res.XmlResourceParser
 import android.media.AudioManager
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -26,8 +28,12 @@ import org.opennest.core.api.DeliveryChannel
 import org.opennest.core.api.DeviceId
 import org.opennest.core.engine.EnginePhase
 import org.opennest.nido.runtime.coordinator.ProtectionReadiness
+import org.opennest.nido.runtime.coordinator.RecoveryReason
 import org.opennest.nido.runtime.coordinator.RuntimeBlocker
 import org.opennest.nido.runtime.coordinator.RuntimeHealthSnapshot
+import org.opennest.nido.runtime.recovery.ConfigResult
+import org.opennest.nido.runtime.recovery.RoomConfigStore
+import org.opennest.nido.runtime.recovery.RuntimeConfigStore
 import org.opennest.nido.runtime.service.MonitoringService
 import org.opennest.nido.runtime.service.WakeAlarm
 import org.robolectric.Robolectric
@@ -215,6 +221,89 @@ class NidoAppTest {
         assertNoPersonalData()
     }
 
+    private fun nextService() = shadowOf(app as Application).nextStartedService?.component?.className
+
+    private fun restartNotice(): String? = shadowOf(app.getSystemService(NotificationManager::class.java))
+        .getNotification("restart", 3)?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+
+    /** Un processo nuovo che riceve [reason]; [denied] è la risposta del sistema al servizio, `null` se non deve partire. */
+    private fun restart(reason: RecoveryReason, denied: Boolean?, config: RuntimeConfigStore = RoomConfigStore(app)): NidoRuntime {
+        shadowOf(app as Application).clearStartedServices()
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        val restarted = NidoRuntime(app, config)
+        val done = CompletableDeferred<Unit>()
+        restarted.onRestart(reason) { done.complete(Unit) }
+        if (denied != null) {
+            waitUntil { nextService() == MonitoringService::class.java.name }
+            restarted.onServiceStart(denied, if (denied) "test" else null)
+        }
+        waitFor { withTimeout(7_000) { done.await() } } // prima del limite di 8 s: la ripresa è finita davvero
+        return restarted
+    }
+
+    /** La prima lettura fallisce, la seconda riesce. */
+    private fun failingOnce() = object : RuntimeConfigStore by RoomConfigStore(app) {
+        private val store = RoomConfigStore(app)
+        private var failed = false
+
+        override suspend fun load(): ConfigResult {
+            if (failed) return store.load()
+            failed = true
+            throw java.io.IOException("test")
+        }
+    }
+
+    /** AND-T10 e AND-016, per la parte senza telefono: il servizio riparte da solo e l'avviso dice la causa registrata. */
+    @Test
+    fun `restart`() {
+        fun boot(count: Int) = Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, count)
+        boot(1)
+        waitFor { restart(RecoveryReason.BOOT_COMPLETED, denied = null).health.first { it.lastRecoveryAt != null } }
+        assertEquals("senza dispositivi non c'è nulla da riprendere", null to null, nextService() to restartNotice())
+        restart(RecoveryReason.BOOT_COMPLETED, denied = null, failingOnce())
+        assertEquals("riletta: nulla da riprendere", null to null, nextService() to restartNotice())
+
+        monitoredDevice()
+        boot(2)
+        val restarted = restart(RecoveryReason.BOOT_COMPLETED, denied = false)
+        waitUntil { restartNotice() != null }
+        assertTrue(restartNotice(), restartNotice()!!.startsWith("Il telefono è stato riavviato. Durante"))
+        assertEquals(1, restarted.health.value.monitoredDeviceIds.size)
+
+        // Stesso boot: `BOOT_COMPLETED` dopo un arresto forzato non deve parlare di un riavvio.
+        restart(RecoveryReason.BOOT_COMPLETED, denied = false)
+        waitUntil { restartNotice() != null }
+        assertTrue(restartNotice(), restartNotice()!!.startsWith("Nido si era interrotta."))
+
+        restart(RecoveryReason.BOOT_COMPLETED, denied = false, failingOnce())
+        waitUntil { restartNotice() != null }
+        assertTrue(restartNotice(), "Durante" in restartNotice()!!)
+
+        // Servizio partito, ma prontezza `UNAVAILABLE`.
+        val bluetooth = shadowOf(app.getSystemService(BluetoothManager::class.java).adapter)
+        bluetooth.setState(BluetoothAdapter.STATE_OFF)
+        restart(RecoveryReason.PACKAGE_REPLACED, denied = false)
+        waitUntil { restartNotice() != null }
+        assertTrue(restartNotice(), "non era operativo" in restartNotice()!!)
+        bluetooth.setState(BluetoothAdapter.STATE_ON)
+
+        boot(3)
+        restart(RecoveryReason.BOOT_COMPLETED, denied = true)
+        waitUntil { restartNotice() != null }
+        assertTrue(restartNotice(), "non era operativo" in restartNotice()!!)
+    }
+
+    @Test
+    fun `an unread configuration is not an empty one`() {
+        val none = RuntimeHealthSnapshot(ProtectionReadiness.NOT_CONFIGURED, emptyMap(), emptySet(), emptySet(), null, null)
+        val id = DeviceId("dev1")
+        assertTrue(nothingToResume(none))
+        assertTrue(nothingToResume(none.copy(ProtectionReadiness.SETUP_REQUIRED, mapOf(id to ProtectionReadiness.SETUP_REQUIRED))))
+        assertFalse("persa", nothingToResume(none.copy(ProtectionReadiness.SETUP_REQUIRED)))
+        assertFalse("illeggibile", nothingToResume(none.copy(ProtectionReadiness.UNAVAILABLE)))
+        assertFalse(nothingToResume(none.copy(monitoredDeviceIds = setOf(id))))
+    }
+
     private fun waitUntil(condition: () -> Boolean) = waitFor { while (!condition()) delay(20) }
 
     private fun shadowClock(by: Duration) {
@@ -270,7 +359,7 @@ class NidoAppTest {
     @Test
     fun `AND-022 texts`() {
         val forbidden = Regex("(?i)sicur|garanti|certificat|omologat|protett|sempre|affidabil")
-        val texts = listOf("src/main/res", "../android-runtime/foreground-service/src/main/res").flatMap { res ->
+        val texts = listOf("src/main/res", "../android-runtime/foreground-service/src/main/res", "../android-runtime/notification-delivery/src/main/res").flatMap { res ->
             Regex("<(?:string|item)[^>]*>([^<]*)<").findAll(File(res, "values/strings.xml").readText()).map { it.groupValues[1] }
         }
         assertTrue("testi non trovati", texts.size > 100)
