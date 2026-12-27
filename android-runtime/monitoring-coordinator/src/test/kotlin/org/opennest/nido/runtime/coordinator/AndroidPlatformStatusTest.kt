@@ -97,6 +97,19 @@ class AndroidPlatformStatusTest {
     }
 
     @Test
+    fun `priority mode silences alarms only when it excludes them`() {
+        val priority = NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        val alarms = NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS
+        val calls = NotificationManager.Policy.PRIORITY_CATEGORY_CALLS
+        assertTrue(doNotDisturbSilencesAlarms(priority, 0))
+        assertTrue(doNotDisturbSilencesAlarms(priority, calls))
+        assertFalse(doNotDisturbSilencesAlarms(priority, calls or alarms))
+        assertFalse(doNotDisturbSilencesAlarms(priority, null))
+        assertFalse("fuori da «priorità» le categorie non contano", doNotDisturbSilencesAlarms(NotificationManager.INTERRUPTION_FILTER_ALL, 0))
+        assertFalse(doNotDisturbSilencesAlarms(NotificationManager.INTERRUPTION_FILTER_ALARMS, 0))
+    }
+
+    @Test
     fun `AND-018 the radio counts as off while it is turning off`() {
         val status = AndroidPlatformStatus(app)
         assertFalse(BLUETOOTH_OFF in status.blockers.value)

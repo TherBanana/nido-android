@@ -124,14 +124,8 @@ class AndroidPlatformStatus(
     private fun alarmsSilenced(notifications: NotificationManager): Boolean {
         val audio = service(AudioManager::class.java)
         if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0 || audio.isStreamMute(AudioManager.STREAM_ALARM)) return true
-        return when (notifications.currentInterruptionFilter) {
-            NotificationManager.INTERRUPTION_FILTER_NONE -> true
-            NotificationManager.INTERRUPTION_FILTER_PRIORITY -> {
-                val policy: NotificationManager.Policy? = notifications.consolidatedNotificationPolicy
-                policy != null && policy.priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS == 0
-            }
-            else -> false
-        }
+        val policy: NotificationManager.Policy? = notifications.consolidatedNotificationPolicy
+        return doNotDisturbSilencesAlarms(notifications.currentInterruptionFilter, policy?.priorityCategories)
     }
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -143,4 +137,12 @@ class AndroidPlatformStatus(
         val group = channel.group?.let(::getNotificationChannelGroup)
         return channel.importance != NotificationManager.IMPORTANCE_NONE && group?.isBlocked != true
     }
+}
+
+/** [priorityCategories] è `null` se il sistema non fornisce la policy: allora decide solo lo stream. */
+internal fun doNotDisturbSilencesAlarms(filter: Int, priorityCategories: Int?): Boolean = when (filter) {
+    NotificationManager.INTERRUPTION_FILTER_NONE -> true
+    NotificationManager.INTERRUPTION_FILTER_PRIORITY ->
+        priorityCategories != null && priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS == 0
+    else -> false
 }
