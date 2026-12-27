@@ -293,6 +293,30 @@ class NidoAppTest {
         assertTrue(restartNotice(), "non era operativo" in restartNotice()!!)
     }
 
+    /** Riavvio con la seduta occupata e il sensore che non torna: R5 per la grazia di ripristino, poi R6 (RFC-003 §9). */
+    @Test
+    fun `sim restart`() {
+        val id = monitoredDevice()
+        runtime.setLoad(id, true)
+        waitFor { runtime.engine.first { id in it.sessions } }
+        waitFor { runtime.setInRange(id, false)!!.join() }
+        waitFor { runtime.engine.first { s -> !s.assessments.getValue(id).primaryCanReduceRisk } }
+
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 2)
+        val restarted = NidoRuntime(app)
+        waitFor { restarted.engine.first { id in it.sessions } }
+        waitFor { restarted.simulated.first { it[id] == SimulatedState(loaded = true, inRange = false) } }
+        Thread.sleep(100)
+        assertEquals(SeatSign.UNKNOWN, seatSign(restarted.engine.value, id))
+        assertTrue(restarted.engine.value.openIncidents.none { it.family == RiskFamily.POSSIBLE_SEPARATION })
+        shadowClock(Duration.ofSeconds(11))
+        waitFor { restarted.engine.first { s -> s.openIncidents.any { it.family == RiskFamily.POSSIBLE_SEPARATION } } }
+
+        restarted.setInRange(id, true)
+        waitFor { restarted.engine.first { seatSign(it, id) == SeatSign.OCCUPIED } }
+        assertTrue("il ritorno non chiude il rischio", restarted.engine.value.openIncidents.any { it.family == RiskFamily.POSSIBLE_SEPARATION })
+    }
+
     @Test
     fun `an unread configuration is not an empty one`() {
         val none = RuntimeHealthSnapshot(ProtectionReadiness.NOT_CONFIGURED, emptyMap(), emptySet(), emptySet(), null, null)
