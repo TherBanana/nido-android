@@ -4,7 +4,7 @@
 - **Data apertura:** 2026-12-27
 - **Repo / moduli coinvolti:** nido-android (`foreground-service`, `notification-delivery`, `app`)
 - **RFC e requisiti:** RFC-005 §5, §8.2, §12; AND-015, AND-016, AND-021
-- **Test di accettazione:** AND-T10 e AND-T11 provati solo in parte, su un telefono e con il dispositivo simulato: i riavvii sono avvenuti senza sessione aperta, quindi il ripristino con la seduta occupata non è provato sul telefono
+- **Test di accettazione:** AND-T10 provato una volta con la seduta occupata e il dispositivo che si ricollega, AND-T11 in parte; un solo telefono e dispositivo simulato
 
 ## Obiettivo
 
@@ -35,14 +35,14 @@ Regole di piattaforma verificate sulla documentazione ufficiale il 2026-12-27: e
 
 - **Dispositivo simulato.** Dopo la ripartenza il sensore finto è di nuovo da muovere: la prova sul telefono verifica servizio, prontezza e avviso, non la rilettura di un sensore vero.
 - **Audio.** Un servizio avviato al boot non ha la capability «mentre è in uso»: gli effetti sull'allarme si misurano con AND-T26 (§9.3).
-- **Attesa dopo lo sblocco.** Android consegna `BOOT_COMPLETED` alle app un po' alla volta (nel log altre app lo ricevono nei secondi prima di Nido): nelle due prove, per circa 40 s dopo lo sblocco Nido non osserva e non mostra nulla. Prima dello sblocco nemmeno. Da decidere se dirlo all'utente nell'app; il tempo dipende dal telefono e dalle app installate.
+- **Attesa dopo lo sblocco.** Android consegna `BOOT_COMPLETED` alle app un po' alla volta (nel log del primo riavvio altre app lo ricevono nei secondi prima di Nido): nelle tre prove, per circa 40 s dopo lo sblocco Nido non osserva e non mostra nulla. Prima dello sblocco nemmeno. Decisione del curatore (2026-12-27): non si spiega nell'app, perché il riavvio è raro. Il tempo dipende dal telefono e dalle app installate.
 - **Bluetooth acceso tardi.** Se al boot la radio non è ancora accesa entro pochi secondi, l'avviso dice «non ripreso» anche se il monitoraggio riparte poco dopo. Da misurare.
 - **Dopo un aggiornamento** la prova dell'avviso va rifatta (§9.5): l'avviso dice sempre «con limitazioni».
 - **Valori.** Attese di 1 e 4 s e limite di 8 s sono di simulazione.
 
 ## Misure sul telefono
 
-Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvio e allarme ascoltato: `a3f2f7e`, unita come `4acb435`), dispositivo simulato, telefono in carica, `adb` via Wi-Fi. Una sola prova per riga: non sono statistiche.
+Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: `a3f2f7e`, unita come `4acb435`), dispositivo simulato, telefono in carica, `adb` via Wi-Fi. Una sola prova per riga: non sono statistiche.
 
 | Prova | Risultato |
 |---|---|
@@ -51,6 +51,8 @@ Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvio e allarme ascoltato: 
 | Come sopra, senza esenzione dalla batteria | Servizio ammesso con motivo `PACKAGE_REPLACED` |
 | Aggiornamento con Bluetooth spento | «Non è ripreso»; dopo la riaccensione il servizio riprende, l'avviso resta |
 | Riavvio e sblocco, senza aprire Nido | Processo avviato 39,6 s dopo lo sblocco, servizio dopo 41,0 s; avviso «ripreso, con limitazioni», causa «riavviato» |
+| Riavvio con la seduta occupata (AND-T10) | Servizio 40,6 s dopo lo sblocco, causa `DEVICE_REBOOT`. Sessione ancora aperta, `EMPTY_OBSERVED` non ripristinato, seduta «non disponibile». Il dispositivo finto si ricollega ma le sue letture sono scartate: `SENSOR_STATE_UNKNOWN` dopo 5 s e avviso, non allarme critico, come da RFC-003 §9 |
+| Circa un minuto dopo la ripresa, a grazia di ripristino scaduta e con Nido aperta: collegamento perso | Allarme critico entro 1 s, senza una nuova attesa |
 | Riavvio con Bluetooth spento | Processo avviato 37,6 s dopo lo sblocco, servizio dopo 38,8 s; avviso «non è ripreso» dopo circa 43 s |
 | Arresto forzato e riapertura | `BOOT_COMPLETED` arriva senza riavvio; l'avviso dice «era stata arrestata» |
 | Perdita del collegamento, schermo acceso | Allarme dopo circa 3,1 s (soglia di simulazione 3 s): suono, vibrazione, notifica |
@@ -66,8 +68,8 @@ Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non
 - **La notifica critica attenua l'allarme.** Il canale `nido.critical` ha il suono predefinito: per circa 2,4 s prende l'audio focus e Android abbassa il suono dell'allarme (al 20%), all'inizio e a ogni ripetizione. Il focus esclusivo (`AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE`) **non basta**: misurato, l'attenuazione resta. **Corretto e rimisurato** (build del ramo `fix/alarm-audible`, una prova, schermo acceso): con `setWillPauseWhenDucked(true)` il sistema avvisa Nido invece di abbassare, e Nido continua a suonare. Il suono della notifica si sovrappone all'allarme.
 - **Silenzio totale non rilevato.** Suono e vibrazione sono soppressi, ma Nido non lo segnala. **Corretto e rimisurato** (stesso ramo): si rilegge quando Android annuncia un cambio di Non disturbare; silenzio totale, o «priorità» senza sveglie, danno `ALARM_VOLUME_MUTED` (`DEGRADED`). Sul telefono il silenzio totale compare e sparisce in Diagnostica in meno di 2 s, senza riaprire l'app; per «priorità» senza sveglie è provata nei test solo la regola di decisione, non il telefono. Limiti: prima di Android 15 una seconda regola che esclude le sveglie, con «priorità» già attiva, può non essere annunciata; riammettendo le sveglie la limitazione può restare fino alla rilettura successiva. I cambi di solo volume restano senza ascoltatore.
 - **Simulatore dopo una ripartenza.** Il contatore del dispositivo finto riparte da zero nella stessa epoca: il Core scarta le letture (`OBSOLETE_SEQUENCE`) finché non supera il valore salvato. Intanto l'app dice «Attivo, con limitazioni». Da chiarire che cosa succede con un sensore vero che azzera il contatore senza dichiararlo.
-- **Vibrazione che aumenta.** Nido chiede sempre lo stesso ritmo. Nelle ultime vibrazioni Android riportava `adaptiveScale=1.80`: forse è la vibrazione adattiva del telefono, non confermato perché mancano i valori iniziali.
+- **Vibrazione che aumenta.** Nido chiede sempre lo stesso ritmo. Nella prova ascoltata le ultime vibrazioni avevano `adaptiveScale=1.80`; in una seconda prova il valore è rimasto 1.00 per le prime cinque (25 s) e la persona non ha sentito aumenti. Il fattore lo decide Android e cambia da una volta all'altra: probabilmente è la vibrazione adattiva, ma il passaggio da un valore all'altro non è stato registrato.
 
 ## Misure da fare
 
-Riavvio con la seduta occupata (AND-T10); ripetere il riavvio per avere una distribuzione dei tempi; allarme dopo un riavvio senza aprire Nido; `adaptiveScale` dall'inizio dell'allarme; allarmi di sistema con il telefono non in carica.
+Riavvio con la seduta occupata e il dispositivo che non si ricollega (allarme critico dopo la grazia di ripristino): il simulatore si ricollega sempre. Ripetere il riavvio per avere una distribuzione dei tempi; allarme dopo un riavvio senza aprire Nido; allarmi di sistema con il telefono non in carica.
