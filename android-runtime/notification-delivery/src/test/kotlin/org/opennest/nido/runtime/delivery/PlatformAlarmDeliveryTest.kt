@@ -183,6 +183,18 @@ class PlatformAlarmDeliveryTest {
         assertEquals(1, tone.starts)
     }
 
+    /** Il sistema lascia a Nido la scelta, e Nido non abbassa né ferma. L'effetto reale si misura solo su un telefono. */
+    @Test
+    fun `no notification sound may duck the alarm`() {
+        send(intent(LOCAL_AUDIO))
+        assertTrue(audio.lastAudioFocusRequest.audioFocusRequest.willPauseWhenDucked())
+        val gain = tone.gain
+        delivery.audio.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+        assertTrue(gain != null)
+        assertEquals(gain, tone.gain)
+        assertTrue(updates.isEmpty())
+    }
+
     @Test
     fun `losing the focus keeps the sound and is reported`() {
         send(intent(LOCAL_AUDIO))

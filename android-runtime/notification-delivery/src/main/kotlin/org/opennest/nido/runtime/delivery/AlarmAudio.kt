@@ -122,8 +122,15 @@ internal class AlarmAudio(
     private var focused = false
     private var watch: Job? = null
 
+    /**
+     * [AudioFocusRequest.Builder.setWillPauseWhenDucked] impedisce al sistema di abbassare l'allarme: avvisa [onFocusChange],
+     * che lo ignora e lascia suonare. Senza, il suono della notifica dello stesso incidente lo portava al 20% per circa
+     * 2,4 s (misurato su Pixel 9a, Android 17). Il focus esclusivo non basta: misurato, il suono della notifica parte lo
+     * stesso.
+     */
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         .setAudioAttributes(ALARM_ATTRIBUTES)
+        .setWillPauseWhenDucked(true)
         .setOnAudioFocusChangeListener(::onFocusChange, Handler(Looper.getMainLooper()))
         .build()
 

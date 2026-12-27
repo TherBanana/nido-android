@@ -59,8 +59,8 @@ Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non
 
 ### Difetti trovati
 
-- **La notifica critica attenua l'allarme.** Il canale `nido.critical` ha il suono predefinito: per circa 2,4 s prende l'audio focus e Android abbassa il suono dell'allarme, all'inizio e a ogni ripetizione.
-- **Silenzio totale non rilevato.** Suono e vibrazione sono soppressi, ma Nido non lo segnala.
+- **La notifica critica attenua l'allarme.** Il canale `nido.critical` ha il suono predefinito: per circa 2,4 s prende l'audio focus e Android abbassa il suono dell'allarme (al 20%), all'inizio e a ogni ripetizione. Il focus esclusivo (`AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE`) **non basta**: misurato, l'attenuazione resta. **Corretto e rimisurato** (una prova, schermo acceso): con `setWillPauseWhenDucked(true)` il sistema avvisa Nido invece di abbassare, e Nido continua a suonare. Il suono della notifica si sovrappone all'allarme.
+- **Silenzio totale non rilevato.** Suono e vibrazione sono soppressi, ma Nido non lo segnala. **Corretto e rimisurato:** si rilegge a ogni cambio di Non disturbare; silenzio totale, o «priorità» senza sveglie, danno `ALARM_VOLUME_MUTED` (`DEGRADED`). Sul telefono il silenzio totale compare e sparisce in Diagnostica in meno di 2 s, senza riaprire l'app; «priorità» senza sveglie è provata solo nei test.
 - **Simulatore dopo una ripartenza.** Il contatore del dispositivo finto riparte da zero nella stessa epoca: il Core scarta le letture (`OBSOLETE_SEQUENCE`) finché non supera il valore salvato. Intanto l'app dice «Attivo, con limitazioni». Da chiarire che cosa succede con un sensore vero che azzera il contatore senza dichiararlo.
 
 ## Misure da fare
