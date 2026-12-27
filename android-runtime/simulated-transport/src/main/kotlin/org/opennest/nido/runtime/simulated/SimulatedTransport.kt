@@ -16,8 +16,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * dispositivo è in portata.
  */
 class SimulatedTransport : DeviceTransport {
-    private class Peer(val device: SimulatedDevice) {
-        val inRange = MutableStateFlow(true)
+    private class Peer(val device: SimulatedDevice, inRange: Boolean) {
+        val inRange = MutableStateFlow(inRange)
 
         @Volatile
         var lost: CompletableDeferred<LinkCause>? = null
@@ -29,8 +29,8 @@ class SimulatedTransport : DeviceTransport {
     /** Connessioni aperte dall'avvio. */
     val connections: Int get() = count.get()
 
-    /** Rende raggiungibile un dispositivo; fino ad allora `connect` attende. */
-    fun place(id: DeviceId, device: SimulatedDevice) = peers.update { it + (id to Peer(device)) }
+    /** Aggiunge un dispositivo; finché manca o è fuori portata `connect` attende. */
+    fun place(id: DeviceId, device: SimulatedDevice, inRange: Boolean = true) = peers.update { it + (id to Peer(device, inRange)) }
 
     fun deviceOf(id: DeviceId): SimulatedDevice? = peers.value[id]?.device
 

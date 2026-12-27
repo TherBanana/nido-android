@@ -7,7 +7,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** Scrittura completa o assente, anche se il telefono si spegne: file temporaneo, `fsync`, rinomina. */
-internal fun writeDurably(target: File, text: String) {
+fun writeDurably(target: File, text: String) {
     val temporary = File(target.path + ".tmp")
     FileOutputStream(temporary).use {
         it.write(text.toByteArray())

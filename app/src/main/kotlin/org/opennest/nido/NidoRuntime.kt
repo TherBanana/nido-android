@@ -103,6 +103,10 @@ internal class NidoRuntime(
 ) : MonitoringHost {
     private val scope = CoroutineScope(Job() + Dispatchers.Default)
     private val transport = SimulatedTransport()
+    private val simulatorMemory by lazy { SimulatorMemory(context) }
+
+    /** Una scrittura per volta, nell'ordine dei comandi. */
+    private val simulatorWriter = Dispatchers.IO.limitedParallelism(1)
     private val serviceDenied = AtomicBoolean(false)
     private val processing = TimedWakeLock(context, "nido:deadline", ::log)
     private val deadlineAlarm = DeadlineAlarm(context, ::log)
@@ -187,7 +191,7 @@ internal class NidoRuntime(
         scope.launch {
             runtime.health.collect { snapshot ->
                 snapshot.deviceReadiness.keys.filter { transport.deviceOf(it) == null }
-                    .forEach { transport.place(it, SimulatedDevice(SimulationPolicy.pad)) }
+                    .forEach { placeSimulated(it) }
                 mutableHealth.value = snapshot
             }
         }
@@ -389,9 +393,20 @@ internal class NidoRuntime(
 
     // --- Dispositivo simulato ---
 
+    /** Il sensore finto non si riavvia con il telefono: riprende peso, distanza e contatore. */
+    private suspend fun placeSimulated(id: DeviceId) {
+        val (state, startSequence) = withContext(simulatorWriter) { simulatorMemory.start(id) }
+        val device = SimulatedDevice(SimulationPolicy.pad, startSequence = startSequence)
+        state.loaded?.let { device.setLoad(loadOf(it)) }
+        mutableSimulated.update { it + (id to state) }
+        transport.place(id, device, state.inRange)
+    }
+
+    private fun loadOf(loaded: Boolean) = if (loaded) LoadState.LOAD_DETECTED else LoadState.NO_LOAD
+
     fun setLoad(id: DeviceId, loaded: Boolean) {
         val device = transport.deviceOf(id) ?: return
-        device.setLoad(if (loaded) LoadState.LOAD_DETECTED else LoadState.NO_LOAD)
+        device.setLoad(loadOf(loaded))
         simulate(id) { it.copy(loaded = loaded) }
     }
 
@@ -401,8 +416,10 @@ internal class NidoRuntime(
         simulate(id) { it.copy(inRange = inRange) }
     }
 
-    private fun simulate(id: DeviceId, change: (SimulatedState) -> SimulatedState) =
+    private fun simulate(id: DeviceId, change: (SimulatedState) -> SimulatedState) {
         mutableSimulated.update { it + (id to change(it[id] ?: SimulatedState())) }
+        scope.launch(simulatorWriter) { mutableSimulated.value[id]?.let { simulatorMemory.save(id, it) } }
+    }
 
     private companion object {
         const val TAG = "Nido"
