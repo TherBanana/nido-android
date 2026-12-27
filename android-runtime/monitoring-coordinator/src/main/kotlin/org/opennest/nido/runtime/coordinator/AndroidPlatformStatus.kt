@@ -53,6 +53,12 @@ class AndroidPlatformStatus(
             addAction(NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED)
             addAction(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED)
             addAction(NotificationManager.ACTION_NOTIFICATION_CHANNEL_GROUP_BLOCK_STATE_CHANGED)
+            // Non disturbare può silenziare gli allarmi. Arrivano solo ai ricevitori registrati.
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+            addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_CHANGED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                addAction(NotificationManager.ACTION_CONSOLIDATED_NOTIFICATION_POLICY_CHANGED)
+            }
             // Arriva solo alla concessione: alla revoca il sistema ferma l'app (§8.2).
             addAction(AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
         }
@@ -103,13 +109,24 @@ class AndroidPlatformStatus(
             RuntimeBlocker.BATTERY_OPTIMIZATION_ACTIVE,
         )
         check(context.packageManager.isAutoRevokeWhitelisted, RuntimeBlocker.UNUSED_APP_RESTRICTIONS_ACTIVE)
-        check(service(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) > 0, RuntimeBlocker.ALARM_VOLUME_MUTED)
+        check(!alarmsSilenced(notifications), RuntimeBlocker.ALARM_VOLUME_MUTED)
         check(alertTestPassed(), RuntimeBlocker.ALERT_TEST_NOT_PASSED)
         add(RuntimeBlocker.TRAVEL_CONTEXT_UNAVAILABLE)
     }
 
     /** Durante lo spegnimento è già spento: non si aspettano i callback GATT (AND-018). */
     private fun isRadioOn(): Boolean = service(BluetoothManager::class.java).adapter?.state == BluetoothAdapter.STATE_ON
+
+    /**
+     * Volume a zero, o Non disturbare che sopprime anche gli allarmi: silenzio totale, o «priorità» senza le sveglie. Non
+     * basta lo stream: l'evento di Non disturbare può arrivare prima che sia silenziato.
+     */
+    private fun alarmsSilenced(notifications: NotificationManager): Boolean {
+        val audio = service(AudioManager::class.java)
+        if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0 || audio.isStreamMute(AudioManager.STREAM_ALARM)) return true
+        val policy: NotificationManager.Policy? = notifications.consolidatedNotificationPolicy
+        return doNotDisturbSilencesAlarms(notifications.currentInterruptionFilter, policy?.priorityCategories)
+    }
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
@@ -120,4 +137,12 @@ class AndroidPlatformStatus(
         val group = channel.group?.let(::getNotificationChannelGroup)
         return channel.importance != NotificationManager.IMPORTANCE_NONE && group?.isBlocked != true
     }
+}
+
+/** [priorityCategories] è `null` se il sistema non fornisce la policy: allora decide solo lo stream. */
+internal fun doNotDisturbSilencesAlarms(filter: Int, priorityCategories: Int?): Boolean = when (filter) {
+    NotificationManager.INTERRUPTION_FILTER_NONE -> true
+    NotificationManager.INTERRUPTION_FILTER_PRIORITY ->
+        priorityCategories != null && priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS == 0
+    else -> false
 }

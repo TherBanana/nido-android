@@ -79,6 +79,36 @@ class AndroidPlatformStatusTest {
         assertTrue(blockers().containsAll(setOf(CRITICAL_CHANNEL_BLOCKED, SECONDARY_CHANNEL_BLOCKED)))
     }
 
+    /** Senza eventi del volume: il cambio di Non disturbare deve bastare a rileggere. */
+    @Test
+    fun `do not disturb that silences alarms is a blocker`() {
+        shadowOf(notifications).setNotificationPolicyAccessGranted(true)
+        val status = AndroidPlatformStatus(app)
+        fun silenced(filter: Int): Boolean {
+            notifications.setInterruptionFilter(filter)
+            app.sendBroadcast(Intent(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED))
+            shadowOf(Looper.getMainLooper()).idle()
+            return ALARM_VOLUME_MUTED in status.blockers.value
+        }
+        assertTrue(silenced(NotificationManager.INTERRUPTION_FILTER_NONE))
+        assertFalse(silenced(NotificationManager.INTERRUPTION_FILTER_ALARMS))
+        assertTrue(silenced(NotificationManager.INTERRUPTION_FILTER_NONE))
+        assertFalse(silenced(NotificationManager.INTERRUPTION_FILTER_ALL))
+    }
+
+    @Test
+    fun `priority mode silences alarms only when it excludes them`() {
+        val priority = NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        val alarms = NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS
+        val calls = NotificationManager.Policy.PRIORITY_CATEGORY_CALLS
+        assertTrue(doNotDisturbSilencesAlarms(priority, 0))
+        assertTrue(doNotDisturbSilencesAlarms(priority, calls))
+        assertFalse(doNotDisturbSilencesAlarms(priority, calls or alarms))
+        assertFalse(doNotDisturbSilencesAlarms(priority, null))
+        assertFalse("fuori da «priorità» le categorie non contano", doNotDisturbSilencesAlarms(NotificationManager.INTERRUPTION_FILTER_ALL, 0))
+        assertFalse(doNotDisturbSilencesAlarms(NotificationManager.INTERRUPTION_FILTER_ALARMS, 0))
+    }
+
     @Test
     fun `AND-018 the radio counts as off while it is turning off`() {
         val status = AndroidPlatformStatus(app)

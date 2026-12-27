@@ -36,7 +36,7 @@
     <string name="critical_title">Verifica subito il bambino</string>
     <string name="critical_sound">Nido ha chiesto al telefono di suonare e vibrare.</string>
     <string name="critical_sound_blocked">Notifiche, suono o vibrazione non funzionano come dovrebbero.</string>
-    <string name="critical_sound_detail">Se non senti nulla, controlla il volume degli allarmi. Nido non può sapere se il telefono suona davvero.</string>
+    <string name="critical_sound_detail">Se non senti nulla, controlla il volume degli allarmi e Non disturbare. Nido non può sapere se il telefono suona davvero.</string>
     <string name="critical_acknowledged">Hai visto l\'avviso. Il rischio è ancora aperto.</string>
     <string name="critical_stays_open">Il rischio resta aperto finché non confermi la verifica. Il ritorno del collegamento non lo chiude.</string>
     <string name="action_acknowledge">Ho visto, vado a verificare</string>
@@ -98,7 +98,7 @@
     <string name="setup_bluetooth">Bluetooth acceso</string>
     <string name="setup_bluetooth_permission">Autorizzazione Bluetooth</string>
     <string name="setup_notifications">Notifiche</string>
-    <string name="setup_volume">Volume degli allarmi</string>
+    <string name="setup_volume">Allarmi non silenziati</string>
     <string name="setup_battery">Batteria senza limiti</string>
     <string name="setup_unused">Nessuna sospensione dopo mesi</string>
     <string name="device_enabled">Monitoraggio abilitato</string>
@@ -116,7 +116,7 @@
     <string name="blocker_battery_optimization">Ottimizzazione della batteria attiva</string>
     <string name="blocker_unused_app">Sospensione delle app inutilizzate</string>
     <string name="blocker_alert_test">Test d\'avviso non superato</string>
-    <string name="blocker_volume">Volume degli allarmi a zero</string>
+    <string name="blocker_volume">Allarmi silenziati sul telefono</string>
     <string name="blocker_phone_battery">Batteria del telefono scarica</string>
     <string name="blocker_not_associated">Dispositivo da associare o da confermare</string>
     <string name="blocker_stale">Letture del sensore non aggiornate</string>
@@ -135,7 +135,7 @@
     <string name="detail_battery_optimization">Android può fermare Nido per risparmiare batteria</string>
     <string name="detail_unused_app">Android può sospendere Nido se non la apri per mesi</string>
     <string name="detail_not_yet">Non ancora disponibile in questa versione</string>
-    <string name="detail_volume">A zero gli allarmi non si sentono</string>
+    <string name="detail_volume">Controlla il volume degli allarmi e Non disturbare</string>
     <string name="detail_phone_battery">A telefono spento Nido non funziona</string>
     <string name="detail_not_associated">Completa la configurazione</string>
     <string name="detail_stale">Nido non conosce lo stato attuale della seduta</string>
