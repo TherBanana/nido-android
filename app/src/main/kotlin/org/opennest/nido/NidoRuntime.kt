@@ -103,7 +103,7 @@ internal class NidoRuntime(
 ) : MonitoringHost {
     private val scope = CoroutineScope(Job() + Dispatchers.Default)
     private val transport = SimulatedTransport()
-    private val simulatorMemory by lazy { SimulatorMemory(context) }
+    private val simulatorMemory by lazy { SimulatorMemory(context, ::log) }
 
     /** Una scrittura per volta, nell'ordine dei comandi. */
     private val simulatorWriter = Dispatchers.IO.limitedParallelism(1)
@@ -404,21 +404,22 @@ internal class NidoRuntime(
 
     private fun loadOf(loaded: Boolean) = if (loaded) LoadState.LOAD_DETECTED else LoadState.NO_LOAD
 
-    fun setLoad(id: DeviceId, loaded: Boolean) {
-        val device = transport.deviceOf(id) ?: return
+    /** Il [Job] finisce quando il comando è salvato. */
+    fun setLoad(id: DeviceId, loaded: Boolean): Job? {
+        val device = transport.deviceOf(id) ?: return null
         device.setLoad(loadOf(loaded))
-        simulate(id) { it.copy(loaded = loaded) }
+        return simulate(id) { it.copy(loaded = loaded) }
     }
 
-    fun setInRange(id: DeviceId, inRange: Boolean) {
-        if (transport.deviceOf(id) == null) return
+    fun setInRange(id: DeviceId, inRange: Boolean): Job? {
+        if (transport.deviceOf(id) == null) return null
         transport.setInRange(id, inRange)
-        simulate(id) { it.copy(inRange = inRange) }
+        return simulate(id) { it.copy(inRange = inRange) }
     }
 
-    private fun simulate(id: DeviceId, change: (SimulatedState) -> SimulatedState) {
+    private fun simulate(id: DeviceId, change: (SimulatedState) -> SimulatedState): Job {
         mutableSimulated.update { it + (id to change(it[id] ?: SimulatedState())) }
-        scope.launch(simulatorWriter) { mutableSimulated.value[id]?.let { simulatorMemory.save(id, it) } }
+        return scope.launch(simulatorWriter) { mutableSimulated.value[id]?.let { simulatorMemory.save(id, it) } }
     }
 
     private companion object {

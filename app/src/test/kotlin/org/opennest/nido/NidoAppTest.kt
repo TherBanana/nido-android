@@ -299,9 +299,8 @@ class NidoAppTest {
         val id = monitoredDevice()
         runtime.setLoad(id, true)
         waitFor { runtime.engine.first { id in it.sessions } }
-        runtime.setInRange(id, false)
+        waitFor { runtime.setInRange(id, false)!!.join() }
         waitFor { runtime.engine.first { s -> !s.assessments.getValue(id).primaryCanReduceRisk } }
-        waitUntil { "inRange=false" in File(app.noBackupFilesDir, "simulator").readText() }
 
         Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 2)
         val restarted = NidoRuntime(app)
