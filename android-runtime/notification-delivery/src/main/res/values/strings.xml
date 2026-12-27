@@ -26,4 +26,14 @@
     <string name="nido_alert_session_pad">All\'avvio il sensore indicava la seduta occupata.</string>
     <string name="nido_alert_session_clip">All\'avvio il sensore indicava la clip chiusa. Non prova che il bambino fosse seduto.</string>
     <string name="nido_alert_session">Nido ha iniziato a seguire il dispositivo del seggiolino.</string>
+
+    <!-- Ripresa dopo un'interruzione (AND-016). %1$s è la causa. -->
+    <string name="nido_restart_title_resumed">Monitoraggio sperimentale ripreso</string>
+    <string name="nido_restart_title_not_resumed">Monitoraggio non ripreso</string>
+    <string name="nido_restart_resumed">%1$s Durante l\'interruzione Nido non controllava il seggiolino: verificalo.</string>
+    <string name="nido_restart_not_resumed">%1$s Alla ripartenza il monitoraggio non era operativo. Verifica il seggiolino e apri Nido.</string>
+    <string name="nido_restart_reboot">Il telefono è stato riavviato.</string>
+    <string name="nido_restart_update">Nido è stata aggiornata.</string>
+    <string name="nido_restart_user">Nido era stata arrestata.</string>
+    <string name="nido_restart_other">Nido si era interrotta.</string>
 </resources>
