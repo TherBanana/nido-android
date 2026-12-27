@@ -4,7 +4,7 @@
 - **Data apertura:** 2026-12-27
 - **Repo / moduli coinvolti:** nido-android (`foreground-service`, `notification-delivery`, `app`)
 - **RFC e requisiti:** RFC-005 §5, §8.2, §12; AND-015, AND-016, AND-021
-- **Test di accettazione:** AND-T10 provato una volta con la seduta occupata e il dispositivo che si ricollega, AND-T11 in parte; un solo telefono e dispositivo simulato
+- **Test di accettazione:** AND-T10 provato con la seduta occupata, una volta con il dispositivo che si ricollega e una con il dispositivo lontano, AND-T11 in parte; un solo telefono e dispositivo simulato
 
 ## Obiettivo
 
@@ -35,14 +35,14 @@ Regole di piattaforma verificate sulla documentazione ufficiale il 2026-12-27: e
 
 - **Dispositivo simulato.** Il sensore finto conserva peso, distanza e contatore, ma resta una simulazione: la rilettura di un sensore vero dopo la ripartenza non è provata.
 - **Audio.** Un servizio avviato al boot non ha la capability «mentre è in uso»: gli effetti sull'allarme si misurano con AND-T26 (§9.3).
-- **Attesa dopo lo sblocco.** Android consegna `BOOT_COMPLETED` alle app un po' alla volta (nel log del primo riavvio altre app lo ricevono nei secondi prima di Nido): nelle tre prove, per circa 40 s dopo lo sblocco Nido non osserva e non mostra nulla. Prima dello sblocco nemmeno. Decisione del curatore (2026-12-27): non si spiega nell'app, perché il riavvio è raro. Il tempo dipende dal telefono e dalle app installate.
+- **Attesa dopo lo sblocco.** Android consegna `BOOT_COMPLETED` alle app un po' alla volta (nel log del primo riavvio altre app lo ricevono nei secondi prima di Nido): nelle quattro prove, per circa 40 s dopo lo sblocco Nido non osserva e non mostra nulla. Prima dello sblocco nemmeno. Decisione del curatore (2026-12-27): non si spiega nell'app, perché il riavvio è raro. Il tempo dipende dal telefono e dalle app installate.
 - **Bluetooth acceso tardi.** Se al boot la radio non è ancora accesa entro pochi secondi, l'avviso dice «non ripreso» anche se il monitoraggio riparte poco dopo. Da misurare.
 - **Dopo un aggiornamento** la prova dell'avviso va rifatta (§9.5): l'avviso dice sempre «con limitazioni».
 - **Valori.** Attese di 1 e 4 s e limite di 8 s sono di simulazione.
 
 ## Misure sul telefono
 
-Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: `a3f2f7e`, unita come `4acb435`), dispositivo simulato, telefono in carica, `adb` via Wi-Fi. Una sola prova per riga: non sono statistiche.
+Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: `a3f2f7e`, unita come `4acb435`; riavvio con il dispositivo lontano: `1236640`), dispositivo simulato, telefono in carica, `adb` via Wi-Fi. Una sola prova per riga: non sono statistiche.
 
 | Prova | Risultato |
 |---|---|
@@ -52,6 +52,7 @@ Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: 
 | Aggiornamento con Bluetooth spento | «Non è ripreso»; dopo la riaccensione il servizio riprende, l'avviso resta |
 | Riavvio e sblocco, senza aprire Nido | Processo avviato 39,6 s dopo lo sblocco, servizio dopo 41,0 s; avviso «ripreso, con limitazioni», causa «riavviato» |
 | Riavvio con la seduta occupata (AND-T10) | Servizio 40,6 s dopo lo sblocco, causa `DEVICE_REBOOT`. Sessione ancora aperta, `EMPTY_OBSERVED` non ripristinato, seduta «non disponibile». Il dispositivo finto si ricollega ma le sue letture sono scartate: `SENSOR_STATE_UNKNOWN` dopo 5 s e avviso, non allarme critico, come da RFC-003 §9 |
+| Riavvio con la seduta occupata e il dispositivo lontano (AND-T10), senza aprire Nido | Servizio 39,3 s dopo lo sblocco. Allarme critico da solo 48,5 s dopo lo sblocco, cioè 10 s dopo la prima lettura delle condizioni del Bluetooth (`recoveryGraceMs`): suono, vibrazione e notifica attivi secondo `dumpsys`, nessuna attenuazione |
 | Circa un minuto dopo la ripresa, a grazia di ripristino scaduta e con Nido aperta: collegamento perso | Allarme critico entro 1 s, senza una nuova attesa |
 | Riavvio con Bluetooth spento | Processo avviato 37,6 s dopo lo sblocco, servizio dopo 38,8 s; avviso «non è ripreso» dopo circa 43 s |
 | Arresto forzato e riapertura | `BOOT_COMPLETED` arriva senza riavvio; l'avviso dice «era stata arrestata» |
@@ -61,7 +62,7 @@ Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: 
 | Non disturbare «priorità» e «solo sveglie» | Suono e vibrazione continuano |
 | Non disturbare «silenzio totale» | Suono e vibrazione soppressi dal sistema |
 
-Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non sono stati messi alla prova. Tranne che nella prova ascoltata, suono e vibrazione sono letti da `dumpsys`. Nella prova ascoltata il servizio era partito al riavvio, ma Nido era aperta: un allarme senza aprire l'app dopo un riavvio non è provato.
+Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non sono stati messi alla prova. Tranne che nella prova ascoltata, suono e vibrazione sono letti da `dumpsys`. Nella prova ascoltata il servizio era partito al riavvio, ma Nido era aperta. Nel riavvio con il dispositivo lontano Nido non è stata aperta prima dell'allarme. Lì il processo era stato interrotto subito prima di riavviare, per non aprire un allarme critico in anticipo; durante lo spegnimento è ripartito e ha registrato solo `RADIO_OFF` con un avviso. L'audit mostra che l'incidente critico è nato dopo il riavvio.
 
 ### Difetti trovati
 
@@ -72,4 +73,4 @@ Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non
 
 ## Misure da fare
 
-Riavvio con la seduta occupata e il dispositivo che non si ricollega (allarme critico dopo la grazia di ripristino): coperto da `sim restart` con l'orologio simulato, da provare sul telefono lasciando il cuscino «Lontano». Ripetere il riavvio per avere una distribuzione dei tempi; allarme dopo un riavvio senza aprire Nido; allarmi di sistema con il telefono non in carica.
+Ripetere il riavvio per avere una distribuzione dei tempi; allarmi di sistema con il telefono non in carica.
