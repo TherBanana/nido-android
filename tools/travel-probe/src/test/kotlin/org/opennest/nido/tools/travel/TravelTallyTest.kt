@@ -49,6 +49,15 @@ class TravelTallyTest {
     }
 
     @Test
+    fun `repeating the same activity keeps the totals of every candidate aligned`() {
+        tally.mark(Truth.VEHICLE, 0)
+        for (t in 10_000L..180_000L step 10_000) tally.sent(Candidate.BOTH, VEHICLE_MOVING, t) // SPEED tace
+        tally.mark(Truth.VEHICLE, 180_000)
+        assertEquals("VEHICLE/SPEED minuti=3 UNKNOWN=100% riconosciuto=0/0", line(Truth.VEHICLE, Candidate.SPEED))
+        assertTrue(line(Truth.VEHICLE).startsWith("VEHICLE/BOTH minuti=3 "))
+    }
+
+    @Test
     fun `the report does not reveal the order`() {
         fun run(vararg order: Truth) = TravelTally(30_000).apply {
             order.forEachIndexed { i, t -> mark(t, i * 10_000L) }
