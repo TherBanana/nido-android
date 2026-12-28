@@ -35,19 +35,22 @@ Pixel 9a, Android 17, dicembre 2026, una sola persona. Resoconti pubblicati con 
 | Viaggio 2 (sporca) | `SPEED` | 12 | – | – | – | 100% | 0/1 | – | 0 |
 | Viaggio 2 (sporca) | `BOTH` | 12 | – | 4% | 71% | 25% | 1/1 | 8 | 0 |
 
+Riconferma massima di «in auto» a piedi, solo `ACTIVITY`: 10 s nel viaggio 1, 9 s nel viaggio 2.
+
 Come leggerle:
 
-- **Viaggio 2, a piedi: dati sporchi.** Al rientro è rimasto attivo «Ora: a piedi» per un primo pezzo di guida, corretto con una sosta. Spiega quasi certamente il «falso in auto» e il ritardo di 0 s nel tratto successivo; le percentuali di quella riga non descrivono una camminata.
+- **Viaggio 2, a piedi: dati sporchi.** Al rientro è rimasto attivo «Ora: a piedi» per un primo pezzo di guida, corretto con una sosta. Spiega quasi certamente il «falso in auto» e il ritardo di 0 s nel tratto successivo; le percentuali di quelle tre righe non descrivono una camminata. Anche alle righe «in auto» del viaggio 2 manca quel pezzo di guida: minuti, percentuali e ritardi sono incerti.
+- **«In auto» rimasto dopo la discesa (H-34).** Nel viaggio 1 `ACTIVITY` ha dato `VEHICLE_MOVING` per il 4% della camminata, circa 10 s; `SPEED` e `BOTH` mai. È il numero più importante, perché in quel tempo l'allarme critico sarebbe rinviato. «Falsi in auto» resta 0 perché conta solo i valori comparsi da capo, non quelli rimasti dal tratto prima. Il tocco è arrivato a camminata iniziata: il residuo vero può essere più lungo.
 - **I ritardi a piedi sono sottostimati.** Il tocco su «a piedi» è arrivato qualche metro dopo essere scesi, non al primo passo: 8 e 25 s non sono il ritardo di AND-T43. Lo 0 della sola camminata vale «già riconosciuto al tocco».
 - **`ON_FOOT` al 7% in auto, in entrambi i viaggi** (circa 2 minuti e 1 minuto). «In auto» si tocca poco prima di partire e «a piedi» dopo essere scesi: una parte è camminata vera, un'altra può essere il valore precedente che resta finché l'auto non è riconosciuta. È un'ipotesi: i totali non dicono quando è successo. Se accadesse durante la guida, interromperebbe il contesto di viaggio e una perdita del collegamento darebbe l'allarme critico.
 
 Indicazioni provvisorie, da confermare:
 
-- `ACTIVITY` è il candidato più promettente: riconosce l'auto per più tempo e prima.
+- `ACTIVITY` è il più promettente per riconoscere l'auto: per più tempo e prima. È però l'unico che ha tenuto «in auto» dopo la discesa, cioè il caso di H-34; senza velocità, inoltre, non distingue un'auto ferma da una in movimento.
 - `SPEED` da sola non riconosce chi cammina e copre meno della metà del tempo in auto.
-- `BOTH`, con queste regole e soglie, dà «fermo» per il 40–43% del tempo in auto: una sosta lunga interrompe il contesto di viaggio.
+- `BOTH`, con queste regole e soglie, dà «fermo» per il 40–43% del tempo in auto: una sosta lunga interrompe il contesto di viaggio. In cambio non ha mai dato «in auto» a piedi.
 
-**Da fare:** altri viaggi con «in auto» toccato da seduti subito prima di partire e «a piedi» prima di aprire la portiera, per isolare il 7%; traffico, corsa, bici e mezzi (AND-T45); altri telefoni. La scelta della sorgente resta al curatore.
+**Da fare:** altri viaggi con «in auto» toccato da seduti subito prima di partire e «a piedi» prima di aprire la portiera, per isolare il 7% (così il ritardo a piedi comprende la discesa ed è sovrastimato: per AND-T43 vale il tocco al primo passo, come nel README della sonda); misurare il residuo «in auto» dopo la discesa; traffico, corsa, bici e mezzi (AND-T45); altri telefoni. La scelta della sorgente resta al curatore.
 
 ## Decisioni prese
 
