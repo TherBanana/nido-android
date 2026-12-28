@@ -31,7 +31,10 @@ class TravelTally(private val motionMaxAgeMs: Long) {
 
     @Synchronized
     fun mark(now: Truth, atMs: Long) {
-        if (now == truth) return
+        if (now == truth) {
+            tracks.forEach { (c, t) -> count(c, t, atMs) } // chi tace da un po' non resti indietro nel resoconto
+            return
+        }
         close(atMs)
         truth = now
         truthSince = atMs

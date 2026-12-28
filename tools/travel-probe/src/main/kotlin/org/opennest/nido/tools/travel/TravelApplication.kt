@@ -80,8 +80,8 @@ class TravelApplication : Application() {
         if (!mutableRunning.value) return
         tally.finish(SystemClock.elapsedRealtime())
         trial?.cancel()
+        save() // prima di annunciare la fine: la schermata legge subito il resoconto
         mutableRunning.value = false
-        save()
     }
 
     fun report(): String = try {

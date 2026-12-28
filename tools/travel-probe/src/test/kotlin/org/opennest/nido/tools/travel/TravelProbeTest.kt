@@ -70,6 +70,18 @@ class TravelProbeTest {
     }
 
     @Test
+    fun `the screen shows the final report and not the previous save`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.begin()
+        app.mark(Truth.VEHICLE)
+        ShadowLooper.idleMainLooper(2, TimeUnit.MINUTES)
+        app.end()
+        ShadowLooper.idleMainLooper()
+        assertTrue(app.report(), app.report().contains("minuti=2"))
+        assertEquals(app.report(), activity.result.text)
+    }
+
+    @Test
     fun `the screen explains a missing permission and starts nothing`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertTrue(activity.marks.values.none { it.isEnabled })
