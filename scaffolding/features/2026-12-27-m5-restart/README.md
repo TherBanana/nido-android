@@ -42,7 +42,7 @@ Regole di piattaforma verificate sulla documentazione ufficiale il 2026-12-27: e
 
 ## Misure sul telefono
 
-Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: `a3f2f7e`, unita come `4acb435`; riavvio con il dispositivo lontano: `1236640`), dispositivo simulato, telefono in carica, `adb` via Wi-Fi. Una sola prova per riga: non sono statistiche.
+Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: `a3f2f7e`, unita come `4acb435`; riavvio con il dispositivo lontano: `1236640`), dispositivo simulato, telefono in carica salvo dove indicato (righe «non in carica»: build `1236640`), `adb` via Wi-Fi. Una sola prova per riga: non sono statistiche.
 
 | Prova | Risultato |
 |---|---|
@@ -52,17 +52,20 @@ Pixel 9a, Android 17, 2026-12-27, build `af0828f` (riavvii e allarme ascoltato: 
 | Aggiornamento con Bluetooth spento | «Non è ripreso»; dopo la riaccensione il servizio riprende, l'avviso resta |
 | Riavvio e sblocco, senza aprire Nido | Processo avviato 39,6 s dopo lo sblocco, servizio dopo 41,0 s; avviso «ripreso, con limitazioni», causa «riavviato» |
 | Riavvio con la seduta occupata (AND-T10) | Servizio 40,6 s dopo lo sblocco, causa `DEVICE_REBOOT`. Sessione ancora aperta, `EMPTY_OBSERVED` non ripristinato, seduta «non disponibile». Il dispositivo finto si ricollega ma le sue letture sono scartate: `SENSOR_STATE_UNKNOWN` dopo 5 s e avviso, non allarme critico, come da RFC-003 §9 |
-| Riavvio con la seduta occupata e il dispositivo lontano (AND-T10), senza aprire Nido | Servizio 39,3 s dopo lo sblocco. Allarme critico da solo 48,5 s dopo lo sblocco, cioè 10 s dopo la prima lettura delle condizioni del Bluetooth (`recoveryGraceMs`): suono, vibrazione e notifica attivi secondo `dumpsys`, nessuna attenuazione |
+| Riavvio con la seduta occupata e il dispositivo lontano (AND-T10), senza aprire Nido | Servizio 39,3 s dopo lo sblocco. Allarme critico da solo 48,5 s dopo lo sblocco, cioè 10 s dopo la prima lettura delle condizioni del Bluetooth (`recoveryGraceMs`): suono, vibrazione e notifica attivi secondo `dumpsys`, nessuna attenuazione; suono e vibrazione percepiti da una persona |
 | Circa un minuto dopo la ripresa, a grazia di ripristino scaduta e con Nido aperta: collegamento perso | Allarme critico entro 1 s, senza una nuova attesa |
 | Riavvio con Bluetooth spento | Processo avviato 37,6 s dopo lo sblocco, servizio dopo 38,8 s; avviso «non è ripreso» dopo circa 43 s |
 | Arresto forzato e riapertura | `BOOT_COMPLETED` arriva senza riavvio; l'avviso dice «era stata arrestata» |
 | Perdita del collegamento, schermo acceso | Allarme dopo circa 3,1 s (soglia di simulazione 3 s): suono, vibrazione, notifica |
 | Perdita del collegamento, schermo spento e Doze forzato | Come sopra; emergenza dopo 60 s; scadenze in ritardo di 7–19 ms, tutte dal timer |
 | Allarme ascoltato da una persona, volume 4 su 7, schermo acceso | Suono e vibrazione percepiti, suono costante (nessuna attenuazione in `dumpsys` mentre suonava la notifica); la vibrazione è sembrata aumentare dopo circa 10 s |
+| Non in carica, schermo spento: collegamento perso | Allarme dopo circa 3,1 s: suono, vibrazione, notifica |
+| Non in carica, Doze forzato: allarme preso in carico e collegamento ancora perso | L'allarme torna dopo 60 s, in ritardo di 23 ms, dal timer. La CPU era rimasta sveglia: non prova gli allarmi di sistema |
+| Non in carica: processo interrotto mentre l'allarme suona | Android riavvia Nido dopo circa 1,6 s; al controllo, 12 s dopo, l'allarme suona di nuovo |
 | Non disturbare «priorità» e «solo sveglie» | Suono e vibrazione continuano |
 | Non disturbare «silenzio totale» | Suono e vibrazione soppressi dal sistema |
 
-Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non sono stati messi alla prova. Tranne che nella prova ascoltata, suono e vibrazione sono letti da `dumpsys`. Nella prova ascoltata il servizio era partito al riavvio, ma Nido era aperta. Nel riavvio con il dispositivo lontano Nido non è stata aperta prima dell'allarme. In quella prova il processo è stato interrotto 0,6 s dopo aver scelto «Lontano», per non aprire l'allarme critico prima del riavvio, e poi il telefono è stato riavviato; durante lo spegnimento Nido è ripartita per poco e ha registrato solo `RADIO_OFF` con un avviso. Secondo il codice, il `RADIO_OFF` salvato fa ripartire la grazia dalla prima lettura che mostra il Bluetooth acceso; senza, la grazia parte dal ripristino. Questo secondo caso non è stato provato sul telefono. L'audit mostra che l'incidente critico è nato dopo il riavvio.
+Limiti: gli allarmi di sistema non sono stati messi alla prova. In carica la CPU può non sospendersi; non in carica Nido la tiene sveglia durante la finestra critica (`nido:critical-window`), e gli allarmi di sistema sono solo la riserva. Tranne che nella prova ascoltata e nel riavvio con il dispositivo lontano, suono e vibrazione sono letti da `dumpsys`. Nella prova ascoltata il servizio era partito al riavvio, ma Nido era aperta. Nel riavvio con il dispositivo lontano Nido non è stata aperta prima dell'allarme. In quella prova il processo è stato interrotto 0,6 s dopo aver scelto «Lontano», per non aprire l'allarme critico prima del riavvio, e poi il telefono è stato riavviato; durante lo spegnimento Nido è ripartita per poco e ha registrato solo `RADIO_OFF` con un avviso. Secondo il codice, il `RADIO_OFF` salvato fa ripartire la grazia dalla prima lettura che mostra il Bluetooth acceso; senza, la grazia parte dal ripristino. Questo secondo caso non è stato provato sul telefono. L'audit mostra che l'incidente critico è nato dopo il riavvio.
 
 ### Difetti trovati
 
@@ -73,4 +76,4 @@ Limiti: in carica la CPU può non sospendersi, quindi gli allarmi di sistema non
 
 ## Misure da fare
 
-Riavvio con la seduta occupata e il dispositivo vicino con il simulatore corretto (`1236640`): le letture devono essere accettate. Riavvio con il dispositivo lontano senza `RADIO_OFF` salvato. Ripetere il riavvio per avere una distribuzione dei tempi; allarmi di sistema con il telefono non in carica.
+Riavvio con la seduta occupata e il dispositivo vicino con il simulatore corretto (`1236640`): le letture devono essere accettate. Riavvio con il dispositivo lontano senza `RADIO_OFF` salvato. Ripetere il riavvio per avere una distribuzione dei tempi; allarmi di sistema con il telefono non in carica e la CPU sospesa, negando il wake lock prima della presa in carico.
